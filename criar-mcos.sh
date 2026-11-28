@@ -7,6 +7,11 @@ set -euo pipefail
 
 RAIZ="$(cd "$(dirname "$0")" && pwd)"
 
+# Usuário e senha do sistema (troque aqui se quiser outros)
+USUARIO="caleb"
+NOME_COMPLETO="Caleb"
+SENHA="2132"
+
 # Ferramentas necessárias para montar a ISO (BIOS + UEFI)
 if command -v apt-get >/dev/null 2>&1; then
   apt-get update
@@ -97,6 +102,26 @@ calamares-settings-debian
 EOF
 
 # ---------------------------------------------------------------- hooks
+# ---------------------------------------------------------------- usuário
+mkdir -p $C/includes.chroot/etc/live/config.conf.d
+cat > $C/includes.chroot/etc/live/config.conf.d/mcos.conf <<EOF
+LIVE_USERNAME="$USUARIO"
+LIVE_USER_FULLNAME="$NOME_COMPLETO"
+EOF
+
+cat > $C/hooks/live/0005-usuario.hook.chroot <<EOF
+#!/bin/bash
+set -e
+useradd -m -s /bin/bash -c "$NOME_COMPLETO" $USUARIO
+echo "$USUARIO:$SENHA" | chpasswd
+for g in sudo audio video plugdev netdev cdrom bluetooth scanner; do
+  getent group \$g >/dev/null && usermod -aG \$g $USUARIO || true
+done
+cp -rn /etc/skel/. /home/$USUARIO/ || true
+chown -R $USUARIO:$USUARIO /home/$USUARIO
+echo "OK: usuario $USUARIO criado"
+EOF
+
 cat > $C/hooks/live/0010-i386-wine.hook.chroot <<'EOF'
 #!/bin/bash
 set -e
