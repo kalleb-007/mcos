@@ -1,0 +1,31 @@
+name: Gerar ISO do MCos
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Liberar espaço em disco
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
+          df -h /
+
+      - name: Instalar live-build
+        run: sudo apt-get update && sudo apt-get install -y live-build debootstrap debian-archive-keyring
+
+      - name: Construir ISO
+        run: |
+          chmod +x criar-mcos.sh
+          sudo ./criar-mcos.sh
+
+      - name: Publicar ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: mcos-iso
+          path: build/*.iso
+          if-no-files-found: error
