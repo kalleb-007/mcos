@@ -6,6 +6,14 @@
 set -euo pipefail
 
 RAIZ="$(cd "$(dirname "$0")" && pwd)"
+
+# Ferramentas necessárias para montar a ISO (BIOS + UEFI)
+if command -v apt-get >/dev/null 2>&1; then
+  apt-get update
+  apt-get install -y live-build debootstrap debian-archive-keyring \
+    xorriso syslinux syslinux-common isolinux squashfs-tools mtools dosfstools \
+    grub-pc-bin grub-efi-amd64-bin
+fi
 rm -rf "$RAIZ/build"
 mkdir -p "$RAIZ/build"
 cd "$RAIZ/build"
@@ -20,7 +28,9 @@ lb config \
   --iso-volume "MCOS" \
   --iso-application "MCos" \
   --image-name "mcos" \
-  --bootappend-live "boot=live components quiet splash"
+  --bootloaders "syslinux,grub-efi" \
+  --memtest none \
+  --bootappend-live "boot=live components quiet locales=pt_BR.UTF-8 keyboard-layouts=br timezone=America/Fortaleza"
 
 C=config
 mkdir -p $C/package-lists $C/hooks/live
@@ -53,6 +63,21 @@ epiphany-browser
 weston
 fonts-noto
 sudo
+ca-certificates
+xserver-xorg
+xserver-xorg-input-libinput
+xserver-xorg-video-all
+libgl1-mesa-dri
+mesa-vulkan-drivers
+lightdm-gtk-greeter
+adwaita-icon-theme
+gvfs
+udisks2
+thunar-volman
+policykit-1
+locales
+keyboard-configuration
+console-setup
 git
 file
 zenity
@@ -81,20 +106,39 @@ EOF
 
 cat > $C/hooks/live/0020-whitesur.hook.chroot <<'EOF'
 #!/bin/bash
-set -e
+# Se o tema falhar, o ISO continua sendo gerado (com aviso no log)
 cd /tmp
-git clone --depth=1 https://github.com/vinceliuice/WhiteSur-gtk-theme.git
-(cd WhiteSur-gtk-theme && ./install.sh -d /usr/share/themes)
-git clone --depth=1 https://github.com/vinceliuice/WhiteSur-icon-theme.git
-(cd WhiteSur-icon-theme && ./install.sh -d /usr/share/icons)
+if git clone --depth=1 https://github.com/vinceliuice/WhiteSur-gtk-theme.git \
+   && (cd WhiteSur-gtk-theme && ./install.sh -d /usr/share/themes); then
+  echo "OK: tema WhiteSur instalado"
+else
+  echo "AVISO: tema WhiteSur NAO foi instalado"
+fi
+if git clone --depth=1 https://github.com/vinceliuice/WhiteSur-icon-theme.git \
+   && (cd WhiteSur-icon-theme && ./install.sh -d /usr/share/icons); then
+  echo "OK: icones WhiteSur instalados"
+else
+  echo "AVISO: icones WhiteSur NAO foram instalados"
+fi
 rm -rf /tmp/WhiteSur-*
+exit 0
 EOF
 cat > $C/hooks/live/0030-waydroid.hook.chroot <<'EOF'
 #!/bin/bash
-set -e
+# Se falhar, o ISO continua sendo gerado (com aviso no log)
 echo "deb http://deb.debian.org/debian trixie-backports main" > /etc/apt/sources.list.d/backports.list
 apt-get update
-apt-get install -y -t trixie-backports waydroid
+if apt-get install -y -t trixie-backports waydroid; then
+  echo "OK: waydroid instalado"
+else
+  echo "AVISO: waydroid NAO foi instalado"
+fi
+if apt-get install -y lxpolkit; then
+  echo "OK: agente de senha instalado"
+else
+  echo "AVISO: agente de senha NAO foi instalado"
+fi
+exit 0
 EOF
 chmod +x $C/hooks/live/*.hook.chroot
 
