@@ -74,7 +74,8 @@ adwaita-icon-theme
 gvfs
 udisks2
 thunar-volman
-policykit-1
+polkitd
+pkexec
 locales
 keyboard-configuration
 console-setup
